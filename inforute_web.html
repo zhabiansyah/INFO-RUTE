@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InfoRute — Navigasi Transportasi Berbasis Suara</title>
+<style>
+/* ─── DESIGN TOKENS ─────────────────────────────── */
+:root {
+  --navy:       #0B1E3D;
+  --navy-mid:   #132A52;
+  --navy-light: #1E3F73;
+  --yellow:     #F5C518;
+  --yellow-dim: #C49D10;
+  --white:      #F8F9FB;
+  --gray-100:   #EEF1F6;
+  --gray-300:   #B8C4D6;
+  --gray-500:   #6B7C99;
+  --green:      #22C55E;
+  --red:        #EF4444;
+  --orange:     #F97316;
+
+  --font-display: 'Courier New', 'Lucida Console', monospace;
+  --font-body:    -apple-system, 'Segoe UI', sans-serif;
+  --radius:       10px;
+  --shadow:       0 4px 24px rgba(11,30,61,0.18);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--navy);
+  color: var(--white);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── TOPBAR ─────────────────────────────────────── */
+.topbar {
+  background: var(--navy);
+  border-bottom: 2px solid var(--yellow);
+  padding: 0 24px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  z-index: 10;
+}
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-icon {
+  width: 36px; height: 36px;
+  background: var(--yellow);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.brand-name {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--yellow);
+}
+.brand-sub {
+  font-size: 11px;
+  color: var(--gray-300);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--gray-300);
+}
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse-dot 2s infinite;
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .6; transform: scale(1.3); }
+}
+
+/* ─── MAIN LAYOUT ─────────────────────────────────── */
+.app-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  height: calc(100vh - 58px);
+}
+
+/* ─── LEFT PANEL — INFO CARDS ──────────────────────── */
+.panel-left {
+  width: 320px;
+  flex-shrink: 0;
+  background: var(--navy-mid);
+  border-right: 1px solid rgba(245,197,24,.15);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 16px;
+  gap: 14px;
+}
+.panel-left::-webkit-scrollbar { width: 4px; }
+.panel-left::-webkit-scrollbar-thumb { background: var(--navy-light); border-radius: 4px; }
+
+.section-label {
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--yellow);
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+/* Departure Board — signature element */
+.departure-board {
+  background: #080F1C;
+  border: 1px solid var(--yellow);
+  border-radius: var(--radius);
+  padding: 12px;
+  font-family: var(--font-display);
+}
+.board-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(245,197,24,.3);
+}
+.board-title {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--yellow);
+  text-transform: uppercase;
+}
+.board-time {
+  font-size: 16px;
+  color: var(--yellow);
+  font-weight: 700;
+}
+.board-row {
+  display: grid;
+  grid-template-columns: 60px 1fr 58px;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+  font-size: 12px;
+  align-items: center;
+}
+.board-row:last-child { border-bottom: none; }
+.board-time-cell { color: var(--yellow); font-weight: 700; }
+.board-dest { color: var(--white); font-size: 11px; }
+.board-badge {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.badge-on-time  { background: rgba(34,197,94,.2);  color: #22C55E; border: 1px solid #22C55E; }
+.badge-delay    { background: rgba(249,115,22,.2);  color: #F97316; border: 1px solid #F97316; }
+.badge-boarding { background: rgba(245,197,24,.2); color: var(--yellow); border: 1px solid var(--yellow); animation: blink .8s infinite; }
+@keyframes blink { 50% { opacity: .4; } }
+
+/* Route cards */
+.route-card {
+  background: var(--navy);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: var(--radius);
+  padding: 12px;
+  cursor: pointer;
+  transition: border-color .2s, transform .15s;
+}
+.route-card:hover { border-color: var(--yellow); transform: translateX(2px); }
+.route-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.transport-badge {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.t-kereta { background: rgba(59,130,246,.2); }
+.t-bus    { background: rgba(168,85,247,.2); }
+.t-angkot { background: rgba(34,197,94,.2); }
+.t-tmb    { background: rgba(245,197,24,.2); }
+.route-name { font-size: 13px; font-weight: 600; color: var(--white); }
+.route-sub  { font-size: 11px; color: var(--gray-300); }
+.route-meta {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+}
+.meta-item { display: flex; align-items: center; gap: 4px; color: var(--gray-300); }
+.meta-item span { color: var(--yellow); font-weight: 600; }
+
+/* Tips ticker */
+.tips-ticker {
+  background: rgba(245,197,24,.08);
+  border: 1px solid rgba(245,197,24,.25);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 11px;
+  color: var(--gray-300);
+  line-height: 1.5;
+}
+.tips-ticker strong { color: var(--yellow); }
+
+/* ─── CENTER — CHAT ──────────────────────────────── */
+.panel-chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #0D1929;
+  overflow: hidden;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scroll-behavior: smooth;
+}
+.chat-messages::-webkit-scrollbar { width: 4px; }
+.chat-messages::-webkit-scrollbar-thumb { background: var(--navy-light); border-radius: 4px; }
+
+/* Message bubbles */
+.msg {
+  display: flex;
+  gap: 10px;
+  max-width: 80%;
+  animation: msg-in .25s ease-out;
+}
+@keyframes msg-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.msg.user { align-self: flex-end; flex-direction: row-reverse; }
+.msg.bot  { align-self: flex-start; }
+
+.msg-avatar {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+.msg.bot  .msg-avatar { background: var(--yellow); }
+.msg.user .msg-avatar { background: var(--navy-light); }
+
+.msg-bubble {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.msg.bot  .msg-bubble {
+  background: var(--navy-mid);
+  border: 1px solid rgba(255,255,255,.07);
+  border-top-left-radius: 4px;
+  color: var(--white);
+}
+.msg.user .msg-bubble {
+  background: var(--yellow);
+  border-top-right-radius: 4px;
+  color: var(--navy);
+  font-weight: 500;
+}
+.msg-time {
+  font-size: 10px;
+  color: var(--gray-500);
+  margin-top: 4px;
+  text-align: right;
+}
+.msg.bot .msg-time { text-align: left; }
+
+/* Info cards inside messages */
+.info-card {
+  margin-top: 10px;
+  background: rgba(11,30,61,.6);
+  border: 1px solid rgba(245,197,24,.2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+.info-card-title { color: var(--yellow); font-weight: 700; margin-bottom: 6px; font-size: 13px; }
+.info-row { display: flex; gap: 6px; align-items: flex-start; padding: 3px 0; }
+.info-label { color: var(--gray-300); min-width: 80px; flex-shrink: 0; }
+.info-value { color: var(--white); }
+.info-value.green { color: var(--green); }
+
+/* Typing indicator */
+.typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 14px;
+  background: var(--navy-mid);
+  border-radius: 14px;
+  border-top-left-radius: 4px;
+  width: fit-content;
+}
+.typing-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--gray-300);
+  animation: typing 1.2s infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: .2s; }
+.typing-dot:nth-child(3) { animation-delay: .4s; }
+@keyframes typing {
+  0%, 80%, 100% { transform: scale(.8); opacity: .4; }
+  40% { transform: scale(1.1); opacity: 1; }
+}
+
+/* ─── VOICE INPUT BAR ────────────────────────────── */
+.input-bar {
+  background: var(--navy);
+  border-top: 1px solid rgba(255,255,255,.07);
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Waveform visualizer */
+.waveform-container {
+  height: 36px;
+  background: #080F1C;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 12px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity .3s;
+}
+.waveform-container.active { opacity: 1; }
+.wave-bar {
+  width: 3px;
+  height: 4px;
+  background: var(--yellow);
+  border-radius: 2px;
+  transition: height .1s ease;
+}
+
+/* Text input + buttons */
+.input-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.text-input {
+  flex: 1;
+  background: var(--navy-mid);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 24px;
+  padding: 10px 18px;
+  font-size: 14px;
+  color: var(--white);
+  outline: none;
+  transition: border-color .2s;
+  font-family: var(--font-body);
+}
+.text-input::placeholder { color: var(--gray-500); }
+.text-input:focus { border-color: var(--yellow); }
+
+.btn-mic, .btn-send {
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  transition: transform .15s, background .2s;
+  flex-shrink: 0;
+}
+.btn-mic {
+  background: var(--navy-light);
+  color: var(--white);
+  border: 2px solid rgba(255,255,255,.15);
+}
+.btn-mic:hover { background: var(--navy-mid); transform: scale(1.08); }
+.btn-mic.listening {
+  background: var(--red);
+  border-color: var(--red);
+  animation: mic-pulse 1s infinite;
+}
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.4); }
+  50% { box-shadow: 0 0 0 10px rgba(239,68,68,0); }
+}
+.btn-send {
+  background: var(--yellow);
+  color: var(--navy);
+  font-size: 16px;
+}
+.btn-send:hover { background: var(--yellow-dim); transform: scale(1.08); }
+
+.input-hints {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.hint-chip {
+  background: rgba(245,197,24,.1);
+  border: 1px solid rgba(245,197,24,.25);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--gray-300);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+  white-space: nowrap;
+}
+.hint-chip:hover { background: rgba(245,197,24,.2); color: var(--yellow); }
+
+/* ─── RIGHT PANEL — QUICK INFO ────────────────────── */
+.panel-right {
+  width: 260px;
+  flex-shrink: 0;
+  background: var(--navy-mid);
+  border-left: 1px solid rgba(245,197,24,.12);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 16px;
+  gap: 14px;
+}
+.panel-right::-webkit-scrollbar { width: 4px; }
+.panel-right::-webkit-scrollbar-thumb { background: var(--navy-light); border-radius: 4px; }
+
+.stat-card {
+  background: var(--navy);
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.stat-number {
+  font-family: var(--font-display);
+  font-size: 32px;
+  color: var(--yellow);
+  font-weight: 700;
+  line-height: 1;
+}
+.stat-label { font-size: 11px; color: var(--gray-300); margin-top: 4px; }
+
+.tarif-list { display: flex; flex-direction: column; gap: 6px; }
+.tarif-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+}
+.tarif-item:last-child { border-bottom: none; }
+.tarif-name { color: var(--gray-300); display: flex; align-items: center; gap: 6px; }
+.tarif-price { color: var(--yellow); font-weight: 700; font-family: var(--font-display); font-size: 11px; }
+
+/* STT status bar */
+.stt-status {
+  background: #080F1C;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stt-status-row { display: flex; justify-content: space-between; color: var(--gray-300); }
+.stt-status-val { color: var(--green); font-family: var(--font-display); }
+.stt-accuracy-bar {
+  height: 3px;
+  background: rgba(255,255,255,.1);
+  border-radius: 2px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.stt-accuracy-fill {
+  height: 100%;
+  background: var(--green);
+  border-radius: 2px;
+  width: 0%;
+  transition: width .5s ease;
+}
+
+/* TTS wave indicator */
+.tts-indicator {
+  background: #080F1C;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tts-icon {
+  font-size: 20px;
+  animation: none;
+}
+.tts-icon.speaking { animation: speaker-bounce .5s infinite alternate; }
+@keyframes speaker-bounce { to { transform: scale(1.15); } }
+.tts-text { font-size: 11px; color: var(--gray-300); flex: 1; }
+.tts-label { font-size: 10px; color: var(--yellow); margin-bottom: 2px; letter-spacing: 1px; }
+
+/* ─── MOBILE HIDE ─────────────────────────────────── */
+@media (max-width: 900px) {
+  .panel-left, .panel-right { display: none; }
+}
+@media (max-width: 600px) {
+  .topbar { padding: 0 14px; }
+  .chat-messages { padding: 14px 12px; }
+  .input-bar { padding: 10px 12px; }
+}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="topbar-brand">
+    <div class="brand-icon">🚌</div>
+    <div>
+      <div class="brand-name">INFORUTE</div>
+      <div class="brand-sub">Navigasi Transportasi Berbasis Suara</div>
+    </div>
+  </div>
+  <div class="topbar-status">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Sistem Aktif</span>
+  </div>
+</header>
+
+<div class="app-body">
+
+  <!-- LEFT PANEL -->
+  <aside class="panel-left">
+    <div class="section-label">Jadwal Keberangkatan</div>
+    <div class="departure-board">
+      <div class="board-header">
+        <div class="board-title">Stasiun Bandung</div>
+        <div class="board-time" id="boardClock">--:--</div>
+      </div>
+      <div class="board-row">
+        <div class="board-time-cell" id="t1">06:00</div>
+        <div class="board-dest">Argo Parahyangan → JKT</div>
+        <div class="board-badge badge-on-time">Tepat</div>
+      </div>
+      <div class="board-row">
+        <div class="board-time-cell" id="t2">08:30</div>
+        <div class="board-dest">Argo Parahyangan → JKT</div>
+        <div class="board-badge badge-boarding">Naik</div>
+      </div>
+      <div class="board-row">
+        <div class="board-time-cell" id="t3">09:00</div>
+        <div class="board-dest">Pangandaran → BJR</div>
+        <div class="board-badge badge-delay">+15m</div>
+      </div>
+      <div class="board-row">
+        <div class="board-time-cell" id="t4">11:00</div>
+        <div class="board-dest">Argo Parahyangan → JKT</div>
+        <div class="board-badge badge-on-time">Tepat</div>
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-top:4px">Rute Populer</div>
+
+    <div class="route-card" onclick="sendQuickMsg('informasi kereta dari Bandung ke Jakarta')">
+      <div class="route-card-header">
+        <div class="transport-badge t-kereta">🚂</div>
+        <div>
+          <div class="route-name">Argo Parahyangan</div>
+          <div class="route-sub">Bandung → Jakarta</div>
+        </div>
+      </div>
+      <div class="route-meta">
+        <div class="meta-item">⏱ <span>3j 30m</span></div>
+        <div class="meta-item">💰 <span>Rp 110rb+</span></div>
+        <div class="meta-item">🕕 <span>6x/hari</span></div>
+      </div>
+    </div>
+
+    <div class="route-card" onclick="sendQuickMsg('informasi bus Damri dari Bandung')">
+      <div class="route-card-header">
+        <div class="transport-badge t-bus">🚌</div>
+        <div>
+          <div class="route-name">Bus Damri</div>
+          <div class="route-sub">Bandung → Jakarta</div>
+        </div>
+      </div>
+      <div class="route-meta">
+        <div class="meta-item">⏱ <span>3-5j</span></div>
+        <div class="meta-item">💰 <span>Rp 70rb+</span></div>
+        <div class="meta-item">🕖 <span>7x/hari</span></div>
+      </div>
+    </div>
+
+    <div class="route-card" onclick="sendQuickMsg('informasi TMB Trans Metro Bandung')">
+      <div class="route-card-header">
+        <div class="transport-badge t-tmb">🚎</div>
+        <div>
+          <div class="route-name">Trans Metro Bandung</div>
+          <div class="route-sub">Cibiru ↔ Cibeureum</div>
+        </div>
+      </div>
+      <div class="route-meta">
+        <div class="meta-item">⏱ <span>10-15m</span></div>
+        <div class="meta-item">💰 <span>Rp 4.000</span></div>
+        <div class="meta-item">🔄 <span>BRT</span></div>
+      </div>
+    </div>
+
+    <div class="route-card" onclick="sendQuickMsg('informasi angkot di Bandung')">
+      <div class="route-card-header">
+        <div class="transport-badge t-angkot">🚐</div>
+        <div>
+          <div class="route-name">Angkot Bandung</div>
+          <div class="route-sub">Berbagai trayek kota</div>
+        </div>
+      </div>
+      <div class="route-meta">
+        <div class="meta-item">💰 <span>Rp 5.000</span></div>
+        <div class="meta-item">🕐 <span>05:00–21:00</span></div>
+      </div>
+    </div>
+
+    <div class="tips-ticker">
+      <strong>💡 Tips:</strong> <span id="tipsTicker">Datang ke stasiun minimal 30 menit sebelum keberangkatan.</span>
+    </div>
+  </aside>
+
+  <!-- CENTER: CHAT -->
+  <main class="panel-chat">
+    <div class="chat-messages" id="chatMessages">
+      <!-- Messages injected by JS -->
+    </div>
+
+    <!-- Voice waveform -->
+    <div class="waveform-container" id="waveform">
+      <!-- bars injected by JS -->
+    </div>
+
+    <!-- Input bar -->
+    <div class="input-bar">
+      <div class="input-hints">
+        <span class="hint-chip" onclick="sendQuickMsg('bagaimana cara ke Jakarta dengan kereta?')">🚂 Kereta ke Jakarta</span>
+        <span class="hint-chip" onclick="sendQuickMsg('jadwal bus Damri')">🚌 Jadwal Bus</span>
+        <span class="hint-chip" onclick="sendQuickMsg('berapa tarif TMB?')">🚎 Tarif TMB</span>
+        <span class="hint-chip" onclick="sendQuickMsg('angkot ke Dago')">🚐 Angkot Dago</span>
+        <span class="hint-chip" onclick="sendQuickMsg('tips perjalanan')">💡 Tips</span>
+      </div>
+      <div class="input-row">
+        <button class="btn-mic" id="btnMic" onclick="toggleMic()" title="Bicara">🎤</button>
+        <input class="text-input" id="textInput" placeholder="Tanya rute, jadwal, tarif..." onkeydown="handleKey(event)">
+        <button class="btn-send" onclick="sendFromInput()" title="Kirim">➤</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="panel-right">
+    <div class="section-label">Statistik Sesi</div>
+    <div class="stat-card">
+      <div class="stat-number" id="statQuery">0</div>
+      <div class="stat-label">Pertanyaan dijawab</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="stat-card">
+        <div class="stat-number" style="font-size:22px" id="statTime">0:00</div>
+        <div class="stat-label">Durasi sesi</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" style="font-size:22px;color:var(--green)" id="statAccuracy">—</div>
+        <div class="stat-label">Akurasi STT</div>
+      </div>
+    </div>
+
+    <div class="section-label">Speech Recognition</div>
+    <div class="stt-status">
+      <div class="stt-status-row">
+        <span>Status</span>
+        <span class="stt-status-val" id="sttStatusVal">Siap</span>
+      </div>
+      <div class="stt-status-row">
+        <span>Bahasa</span>
+        <span class="stt-status-val">id-ID</span>
+      </div>
+      <div class="stt-status-row">
+        <span>Engine</span>
+        <span class="stt-status-val">Google STT</span>
+      </div>
+      <div class="stt-accuracy-bar">
+        <div class="stt-accuracy-fill" id="sttAccFill"></div>
+      </div>
+    </div>
+
+    <div class="section-label">Text to Speech</div>
+    <div class="tts-indicator">
+      <div class="tts-icon" id="ttsIcon">🔊</div>
+      <div>
+        <div class="tts-label">TTS ENGINE</div>
+        <div class="tts-text" id="ttsText">Menunggu respons...</div>
+      </div>
+    </div>
+
+    <div class="section-label">Tarif Cepat</div>
+    <div class="stat-card">
+      <div class="tarif-list">
+        <div class="tarif-item">
+          <div class="tarif-name">🚂 KA Argo</div>
+          <div class="tarif-price">Rp110rb+</div>
+        </div>
+        <div class="tarif-item">
+          <div class="tarif-name">🚌 Bus Damri</div>
+          <div class="tarif-price">Rp70rb+</div>
+        </div>
+        <div class="tarif-item">
+          <div class="tarif-name">🚎 TMB</div>
+          <div class="tarif-price">Rp4.000</div>
+        </div>
+        <div class="tarif-item">
+          <div class="tarif-name">🚐 Angkot</div>
+          <div class="tarif-price">Rp5.000</div>
+        </div>
+        <div class="tarif-item">
+          <div class="tarif-name">🚇 MRT JKT</div>
+          <div class="tarif-price">Rp3-14rb</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   DATA LAYER
+═══════════════════════════════════════════ */
+const RUTE_DB = {
+  kereta: [
+    { nama: "KA Argo Parahyangan", dari: "Bandung", tujuan: "Jakarta",
+      jadwal: ["06:00","08:30","11:00","14:00","17:30","20:00"],
+      harga: "Rp 110.000 – Rp 250.000", durasi: "3 jam 30 menit", stasiun: "Stasiun Bandung" },
+    { nama: "KA Pangandaran", dari: "Bandung", tujuan: "Banjar",
+      jadwal: ["05:30","09:00","15:00"],
+      harga: "Rp 45.000 – Rp 90.000", durasi: "4 jam", stasiun: "Stasiun Kiaracondong" }
+  ],
+  bus: [
+    { nama: "Bus Damri Bandung-Jakarta", terminal: "Terminal Leuwipanjang",
+      jadwal: ["07:00","09:00","11:00","13:00","15:00","19:00","21:00"],
+      harga: "Rp 70.000 – Rp 120.000", durasi: "3–5 jam" },
+    { nama: "Bus Primajasa (Tasikmalaya)", terminal: "Terminal Cicaheum",
+      jadwal: ["06:00","10:00","14:00","18:00"],
+      harga: "Rp 55.000", durasi: "2 jam 30 menit" }
+  ],
+  angkot: [
+    { kode:"01", trayek:"Cicaheum – Ledeng", tarif:"Rp 5.000", jam:"05:00–21:00" },
+    { kode:"02", trayek:"Kalapa – Dago",     tarif:"Rp 5.000", jam:"05:00–21:00" },
+    { kode:"10", trayek:"Riung Bdg – Kebon Kalapa", tarif:"Rp 5.000", jam:"06:00–20:00" },
+    { kode:"17", trayek:"Dago – Cibaduyut",  tarif:"Rp 5.000", jam:"05:30–20:30" }
+  ],
+  tmb: [
+    { koridor:"1", trayek:"Cibiru – Cibeureum", tarif:"Rp 4.000", headway:"10–15 menit",
+      halte:["Cibiru","Antapani","Ahmad Yani","Alun-alun","Cibeureum"] },
+    { koridor:"2", trayek:"Leuwipanjang – Dago", tarif:"Rp 4.000", headway:"15–20 menit",
+      halte:["Leuwipanjang","BKR","Alun-alun","Balai Kota","Dago"] }
+  ],
+  mrt: { jalur:"Lebak Bulus – Bundaran HI", tarif:"Rp 3.000 – Rp 14.000",
+         jam:"05:00–24:00", headway:"5–10 menit" }
+};
+
+const TIPS = [
+  "Selalu periksa jadwal terkini di aplikasi resmi sebelum bepergian.",
+  "Siapkan kartu e-money untuk perjalanan yang lebih praktis.",
+  "Datang ke stasiun atau terminal minimal 30 menit sebelum keberangkatan.",
+  "Simpan nomor darurat KAI: 121 | Damri: 021-5506685.",
+  "Cek kondisi cuaca untuk antisipasi keterlambatan.",
+  "Gunakan TMB untuk menghindari kemacetan di pusat kota Bandung.",
+  "Beli tiket KA H-30 agar dapat harga terbaik.",
+];
+
+/* ═══════════════════════════════════════════
+   NLP ENGINE
+═══════════════════════════════════════════ */
+const INTENTS = {
+  info_kereta: { kw: ["kereta","krl","kai","stasiun","argo","pangandaran"], w: 3 },
+  info_bus:    { kw: ["bus","damri","primajasa","terminal bus","elf"], w: 3 },
+  info_angkot: { kw: ["angkot","angkutan kota","kode angkot","mikrolet"], w: 3 },
+  info_tmb:    { kw: ["tmb","trans metro","bus rapid","brt","koridor"], w: 3 },
+  info_mrt:    { kw: ["mrt","mass rapid","transit jakarta"], w: 3 },
+  jadwal:      { kw: ["jadwal","kapan berangkat","jam keberangkatan","pukul"], w: 2 },
+  harga:       { kw: ["harga","tarif","berapa biaya","ongkos","bayar","murah"], w: 2 },
+  cari_rute:   { kw: ["rute","bagaimana cara","pergi ke","menuju","naik apa","cara dari"], w: 1 },
+  tips:        { kw: ["tips","saran","rekomendasi","aman"], w: 2 },
+  bantuan:     { kw: ["bantuan","help","bingung","apa saja","panduan","tolong","bisa apa"], w: 2 },
+  keluar:      { kw: ["selesai","keluar","terima kasih","makasih","sampai jumpa"], w: 3 },
+};
+
+function detectIntent(text) {
+  const t = text.toLowerCase();
+  let best = "tidak_dikenal", bestScore = 0;
+  for (const [intent, {kw, w}] of Object.entries(INTENTS)) {
+    const score = kw.reduce((s, k) => s + (t.includes(k) ? w : 0), 0);
+    if (score > bestScore) { bestScore = score; best = intent; }
+  }
+  const entities = extractEntities(t);
+  return { intent: best, entities };
+}
+
+function extractEntities(t) {
+  const cities = ["bandung","jakarta","bogor","tasikmalaya","banjar","cirebon","yogyakarta"];
+  const transports = { kereta:["kereta","krl","kai"], bus:["bus","damri"],
+                       angkot:["angkot"], tmb:["tmb","trans metro"], mrt:["mrt"] };
+  const kota = cities.filter(c => t.includes(c));
+  let transport = null;
+  for (const [tp, kws] of Object.entries(transports)) {
+    if (kws.some(k => t.includes(k))) { transport = tp; break; }
+  }
+  return { kota, transport };
+}
+
+/* ═══════════════════════════════════════════
+   RESPONSE GENERATOR
+═══════════════════════════════════════════ */
+function generateResponse(intent, entities) {
+  switch (intent) {
+    case "info_kereta": return responseKereta(entities);
+    case "info_bus":    return responseBus(entities);
+    case "info_angkot": return responseAngkot();
+    case "info_tmb":    return responseTMB();
+    case "info_mrt":    return responseMRT();
+    case "jadwal":      return responseJadwal(entities);
+    case "harga":       return responseHarga(entities);
+    case "cari_rute":   return responseCariRute(entities);
+    case "tips":        return { text: `💡 Tips Perjalanan: ${TIPS[Math.floor(Math.random()*TIPS.length)]}`, card: null };
+    case "bantuan":     return responseBantuan();
+    case "keluar":      return { text: "Terima kasih telah menggunakan InfoRute! Selamat bepergian dan semoga perjalanan Anda menyenangkan. 🚌", card: null };
+    default: return { text: "Maaf, saya kurang memahami pertanyaan Anda. Coba tanyakan tentang rute, jadwal, tarif, atau jenis transportasi. Ucapkan 'bantuan' untuk panduan lengkap.", card: null };
+  }
+}
+
+function responseKereta(e) {
+  const krl = RUTE_DB.kereta[0];
+  return {
+    text: `Berikut informasi kereta dari Bandung:`,
+    cards: RUTE_DB.kereta.map(k => ({
+      title: `🚂 ${k.nama}`,
+      rows: [
+        ["Tujuan", k.tujuan],
+        ["Stasiun", k.stasiun],
+        ["Jadwal", k.jadwal.slice(0,4).join(" · ") + " · ..."],
+        ["Harga", k.harga],
+        ["Durasi", k.durasi],
+      ]
+    }))
+  };
+}
+
+function responseBus(e) {
+  return {
+    text: "Layanan bus dari Bandung:",
+    cards: RUTE_DB.bus.map(b => ({
+      title: `🚌 ${b.nama}`,
+      rows: [
+        ["Terminal", b.terminal],
+        ["Jadwal", b.jadwal.slice(0,4).join(" · ") + " · ..."],
+        ["Harga", b.harga],
+        ["Durasi", b.durasi],
+      ]
+    }))
+  };
+}
+
+function responseAngkot() {
+  return {
+    text: "Trayek angkot di Bandung:",
+    cards: RUTE_DB.angkot.map(a => ({
+      title: `🚐 Angkot ${a.kode} — ${a.trayek}`,
+      rows: [["Tarif", a.tarif], ["Jam Operasi", a.jam]]
+    }))
+  };
+}
+
+function responseTMB() {
+  return {
+    text: "Trans Metro Bandung (Bus Rapid Transit):",
+    cards: RUTE_DB.tmb.map(t => ({
+      title: `🚎 Koridor ${t.koridor} — ${t.trayek}`,
+      rows: [
+        ["Tarif", t.tarif],
+        ["Headway", t.headway],
+        ["Halte Utama", t.halte.join(" → ")],
+      ]
+    }))
+  };
+}
+
+function responseMRT() {
+  const m = RUTE_DB.mrt;
+  return {
+    text: "MRT Jakarta:",
+    cards: [{ title: "🚇 MRT Jakarta — Jalur Utara-Selatan", rows: [
+      ["Rute", m.jalur], ["Tarif", m.tarif],
+      ["Jam Operasi", m.jam], ["Headway", m.headway]
+    ]}]
+  };
+}
+
+function responseJadwal(e) {
+  const t = e.transport || "kereta";
+  const data = RUTE_DB[t === "kereta" ? "kereta" : t === "bus" ? "bus" : "tmb"];
+  if (Array.isArray(data) && data[0].jadwal) {
+    return {
+      text: `Jadwal ${data[0].nama || t}:`,
+      cards: [{ title: "🕐 Jadwal Keberangkatan", rows: data[0].jadwal.map((j,i) => [`Keberangkatan ${i+1}`, j]) }]
+    };
+  }
+  return { text: `Jadwal bervariasi tergantung moda. Tanyakan jadwal kereta, bus, TMB, atau angkot secara spesifik.`, card: null };
+}
+
+function responseHarga(e) {
+  return {
+    text: "Informasi tarif transportasi umum:",
+    cards: [{ title: "💰 Daftar Tarif", rows: [
+      ["🚂 KA Argo Parahyangan", "Rp 110.000 – Rp 250.000"],
+      ["🚂 KA Pangandaran", "Rp 45.000 – Rp 90.000"],
+      ["🚌 Bus Damri (JKT)", "Rp 70.000 – Rp 120.000"],
+      ["🚌 Bus Primajasa", "Rp 55.000"],
+      ["🚎 TMB Bandung", "Rp 4.000"],
+      ["🚐 Angkot Bandung", "Rp 5.000"],
+      ["🚇 MRT Jakarta", "Rp 3.000 – Rp 14.000"],
+    ]}]
+  };
+}
+
+function responseCariRute(e) {
+  const asal = e.kota[0] || "Bandung";
+  const tujuan = e.kota[1] || "Jakarta";
+  return {
+    text: `Rute dari ${asal} ke ${tujuan}:`,
+    cards: [{ title: `🗺️ ${asal} → ${tujuan}`, rows: [
+      ["Opsi 1", "🚂 Kereta — Argo Parahyangan (3j 30m, Rp 110rb+)"],
+      ["Opsi 2", "🚌 Bus Damri (3–5 jam, Rp 70rb+)"],
+      ["Tips", "Kereta lebih cepat & pasti waktu, bus lebih murah"],
+    ]}]
+  };
+}
+
+function responseBantuan() {
+  return {
+    text: "Saya InfoRute! Berikut yang bisa saya bantu:",
+    cards: [{ title: "🎯 Panduan Penggunaan", rows: [
+      ["🚂 Kereta", "Tanya info, jadwal, & harga kereta"],
+      ["🚌 Bus", "Info bus Damri & Primajasa"],
+      ["🚐 Angkot", "Trayek & tarif angkot Bandung"],
+      ["🚎 TMB", "Koridor Trans Metro Bandung"],
+      ["🚇 MRT", "Info MRT Jakarta"],
+      ["💰 Harga", "Tarif semua moda transportasi"],
+      ["🗺️ Rute", "Cari rute dari A ke B"],
+    ]}]
+  };
+}
+
+/* ═══════════════════════════════════════════
+   TTS — WEB SPEECH API
+═══════════════════════════════════════════ */
+let ttsActive = false;
+
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'id-ID';
+  utter.rate = 0.92;
+  utter.pitch = 1.0;
+
+  utter.onstart = () => {
+    ttsActive = true;
+    document.getElementById('ttsIcon').classList.add('speaking');
+    document.getElementById('ttsText').textContent = "Berbicara...";
+    setTTSStatus('berbicara');
+  };
+  utter.onend = () => {
+    ttsActive = false;
+    document.getElementById('ttsIcon').classList.remove('speaking');
+    document.getElementById('ttsText').textContent = "Selesai berbicara";
+    setTTSStatus('selesai');
+  };
+  utter.onerror = () => {
+    document.getElementById('ttsText').textContent = "TTS tidak tersedia";
+  };
+
+  window.speechSynthesis.speak(utter);
+}
+
+function setTTSStatus(s) {
+  document.getElementById('ttsText').textContent =
+    s === 'berbicara' ? "🔊 Berbicara..." :
+    s === 'selesai'   ? "✅ Selesai" : "Menunggu...";
+}
+
+/* ═══════════════════════════════════════════
+   STT — WEB SPEECH API
+═══════════════════════════════════════════ */
+let recognition = null;
+let isListening = false;
+
+function initSTT() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    document.getElementById('sttStatusVal').textContent = "Tidak Didukung";
+    document.getElementById('sttStatusVal').style.color = "#EF4444";
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = 'id-ID';
+  recognition.interimResults = true;
+  recognition.continuous = false;
+
+  recognition.onstart = () => {
+    isListening = true;
+    document.getElementById('btnMic').classList.add('listening');
+    document.getElementById('btnMic').textContent = '⏹';
+    document.getElementById('sttStatusVal').textContent = "Mendengarkan...";
+    startWaveform();
+    setStatus('Mendengarkan...', true);
+  };
+
+  recognition.onresult = (e) => {
+    const interim = Array.from(e.results).map(r => r[0].transcript).join('');
+    document.getElementById('textInput').value = interim;
+    const conf = e.results[e.results.length-1][0].confidence;
+    updateAccuracy(conf);
+  };
+
+  recognition.onend = () => {
+    const text = document.getElementById('textInput').value.trim();
+    stopListening();
+    if (text) processInput(text);
+  };
+
+  recognition.onerror = (e) => {
+    stopListening();
+    if (e.error !== 'no-speech') {
+      addMessage('bot', `⚠️ STT error: ${e.error}. Gunakan input teks.`);
+    }
+  };
+}
+
+function toggleMic() {
+  if (!recognition) { initSTT(); if (!recognition) { alert("Browser Anda tidak mendukung Speech Recognition. Gunakan input teks."); return; } }
+  if (isListening) { recognition.stop(); }
+  else { window.speechSynthesis && window.speechSynthesis.cancel(); recognition.start(); }
+}
+
+function stopListening() {
+  isListening = false;
+  document.getElementById('btnMic').classList.remove('listening');
+  document.getElementById('btnMic').textContent = '🎤';
+  document.getElementById('sttStatusVal').textContent = "Siap";
+  stopWaveform();
+  setStatus('Sistem Aktif', false);
+}
+
+/* ═══════════════════════════════════════════
+   WAVEFORM VISUALIZER
+═══════════════════════════════════════════ */
+let waveInterval = null;
+let analyser = null, audioCtx = null, micStream = null;
+
+function startWaveform() {
+  const container = document.getElementById('waveform');
+  container.classList.add('active');
+  container.innerHTML = '';
+  const bars = Array.from({length: 28}, () => {
+    const b = document.createElement('div');
+    b.className = 'wave-bar';
+    container.appendChild(b);
+    return b;
+  });
+
+  // Try real microphone analyser
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({audio: true}).then(stream => {
+      micStream = stream;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioCtx.createAnalyser();
+      audioCtx.createMediaStreamSource(stream).connect(analyser);
+      analyser.fftSize = 64;
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      waveInterval = setInterval(() => {
+        analyser.getByteFrequencyData(data);
+        bars.forEach((b, i) => {
+          const v = data[i % data.length] || 0;
+          b.style.height = Math.max(4, (v / 255) * 32) + 'px';
+        });
+      }, 60);
+    }).catch(() => animateWaveFake(bars));
+  } else {
+    animateWaveFake(bars);
+  }
+}
+
+function animateWaveFake(bars) {
+  waveInterval = setInterval(() => {
+    bars.forEach(b => { b.style.height = (4 + Math.random() * 24) + 'px'; });
+  }, 80);
+}
+
+function stopWaveform() {
+  clearInterval(waveInterval);
+  document.getElementById('waveform').classList.remove('active');
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (audioCtx) { audioCtx.close(); audioCtx = null; }
+}
+
+/* ═══════════════════════════════════════════
+   CHAT ENGINE
+═══════════════════════════════════════════ */
+let queryCount = 0;
+const sessionStart = Date.now();
+
+function addMessage(role, text, cards) {
+  const container = document.getElementById('chatMessages');
+  const el = document.createElement('div');
+  el.className = `msg ${role}`;
+
+  const now = new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'});
+  const avatar = role === 'bot' ? '🚌' : '👤';
+
+  let cardsHTML = '';
+  if (cards && cards.length) {
+    cardsHTML = cards.map(c => `
+      <div class="info-card">
+        <div class="info-card-title">${c.title}</div>
+        ${c.rows.map(([l, v]) => `
+          <div class="info-row">
+            <span class="info-label">${l}</span>
+            <span class="info-value">${v}</span>
+          </div>`).join('')}
+      </div>`).join('');
+  }
+
+  el.innerHTML = `
+    <div class="msg-avatar">${avatar}</div>
+    <div>
+      <div class="msg-bubble">
+        ${text}
+        ${cardsHTML}
+      </div>
+      <div class="msg-time">${now}</div>
+    </div>`;
+
+  container.appendChild(el);
+  container.scrollTop = container.scrollHeight;
+}
+
+function showTyping() {
+  const container = document.getElementById('chatMessages');
+  const el = document.createElement('div');
+  el.className = 'msg bot';
+  el.id = 'typingIndicator';
+  el.innerHTML = `
+    <div class="msg-avatar">🚌</div>
+    <div class="typing-indicator">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+    </div>`;
+  container.appendChild(el);
+  container.scrollTop = container.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typingIndicator');
+  if (el) el.remove();
+}
+
+function processInput(text) {
+  addMessage('user', text);
+  document.getElementById('textInput').value = '';
+  showTyping();
+
+  const delay = 600 + Math.random() * 600;
+  setTimeout(() => {
+    hideTyping();
+    const { intent, entities } = detectIntent(text);
+    const resp = generateResponse(intent, entities);
+    addMessage('bot', resp.text, resp.cards || (resp.card ? [resp.card] : []));
+
+    queryCount++;
+    document.getElementById('statQuery').textContent = queryCount;
+
+    // TTS
+    const ttsText = resp.text + (resp.cards ? '' : '');
+    speak(ttsText);
+    setTTSStatus('berbicara');
+
+    // accuracy sim
+    updateAccuracy(0.85 + Math.random() * 0.14);
+  }, delay);
+}
+
+function sendFromInput() {
+  const text = document.getElementById('textInput').value.trim();
+  if (text) processInput(text);
+}
+
+function sendQuickMsg(text) {
+  document.getElementById('textInput').value = text;
+  processInput(text);
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter') sendFromInput();
+}
+
+/* ═══════════════════════════════════════════
+   UI UTILITIES
+═══════════════════════════════════════════ */
+function setStatus(text, listening) {
+  document.getElementById('statusText').textContent = text;
+  document.getElementById('statusDot').style.background = listening ? '#EF4444' : '#22C55E';
+}
+
+function updateAccuracy(conf) {
+  const pct = Math.round(conf * 100);
+  document.getElementById('sttAccFill').style.width = pct + '%';
+  document.getElementById('statAccuracy').textContent = pct + '%';
+}
+
+/* Clock */
+function updateClock() {
+  const now = new Date();
+  document.getElementById('boardClock').textContent =
+    now.getHours().toString().padStart(2,'0') + ':' +
+    now.getMinutes().toString().padStart(2,'0');
+}
+
+/* Session timer */
+function updateTimer() {
+  const s = Math.floor((Date.now() - sessionStart) / 1000);
+  document.getElementById('statTime').textContent =
+    Math.floor(s/60) + ':' + (s%60).toString().padStart(2,'0');
+}
+
+/* Tips ticker rotation */
+let tipIdx = 0;
+function rotateTip() {
+  tipIdx = (tipIdx + 1) % TIPS.length;
+  document.getElementById('tipsTicker').textContent = TIPS[tipIdx];
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  initSTT();
+  updateClock();
+  setInterval(updateClock, 1000);
+  setInterval(updateTimer, 1000);
+  setInterval(rotateTip, 8000);
+
+  // Welcome message
+  setTimeout(() => {
+    addMessage('bot',
+      'Selamat datang di <strong>InfoRute</strong>! 👋 Saya siap membantu Anda menavigasi transportasi umum. Tanyakan rute, jadwal, atau tarif — lewat suara atau teks.',
+      [{ title: '🎯 Coba tanyakan...', rows: [
+        ['🚂 Kereta', '"Bagaimana cara ke Jakarta naik kereta?"'],
+        ['🚌 Bus', '"Jadwal bus Damri dari Bandung?"'],
+        ['🚎 TMB', '"Informasi Trans Metro Bandung koridor 1"'],
+        ['💰 Tarif', '"Berapa harga tiket semua transportasi?"'],
+      ]}]
+    );
+    speak("Selamat datang di InfoRute. Saya siap membantu Anda menavigasi transportasi umum. Tanyakan rute, jadwal, atau tarif.");
+  }, 500);
+});
+</script>
+</body>
+</html>

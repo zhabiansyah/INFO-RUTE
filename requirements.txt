@@ -1,0 +1,21 @@
+# InfoRute - Requirements
+# Panduan Navigasi Transportasi Umum Berbasis Interaksi Suara Dua Arah
+
+# Core TTS (Text-to-Speech)
+gTTS==2.5.4              # Google Text-to-Speech API
+pygame==2.6.1            # Audio playback
+pydub==0.25.1            # Audio format manipulation
+
+# Core STT (Speech-to-Text)
+SpeechRecognition==3.16.1  # Google Speech Recognition API
+pyaudio>=0.2.13           # Mikrofon input (memerlukan PortAudio)
+# Catatan: Install PortAudio terlebih dahulu:
+#   Ubuntu/Debian: sudo apt-get install portaudio19-dev
+#   macOS: brew install portaudio
+
+# Optional: Advanced STT (Offline)
+# openai-whisper            # Whisper STT (offline, lebih akurat)
+# vosk                      # Vosk STT (lightweight offline)
+
+# Utilities
+requests>=2.28.0          # HTTP requests
