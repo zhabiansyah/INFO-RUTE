@@ -227,7 +227,7 @@ inforute/
 
 ## 📄 Lisensi
 
-Dikembangkan untuk keperluan akademik — Mata Kuliah **Speech to Text & Text to Speech**, Teknik Informatika.
+Dikembangkan untuk keperluan akademik — Mata Kuliah **Speech to Text & Text to Speech**, Informatika.
 
 ---
 
